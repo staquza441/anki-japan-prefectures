@@ -1,0 +1,119 @@
+<script src="_japan_map.js"></script>
+<script src="https://unpkg.com/topojson-client@3"></script>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+
+<div style="font-size: 10px; color: #ccc; text-align: right; padding: 5px;">
+    Mode: <span id="data-status">Detecting...</span>
+</div>
+
+<div id="map-container">
+    <svg id="japan-map" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet"></svg>
+</div>
+
+<div class="question">请辨认高亮区域的名称</div>
+
+<script>
+(function() {
+    const statusEl = document.getElementById('data-status');
+    const containerEl = document.getElementById('map-container');
+
+    if (typeof globalJapanData === 'undefined') {
+        statusEl.innerText = "❌ Missing Data";
+        return;
+    }
+
+    function normalize(str) {
+        if (!str) return "";
+        return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    }
+
+    const target = "{{TargetName}}".trim();
+    const type = "{{Type}}".trim(); 
+    const normTarget = normalize(target);
+
+    const regions = {
+        "北海道": ["Hokkaido"],
+        "东北": ["Aomori", "Iwate", "Miyagi", "Akita", "Yamagata", "Fukushima"],
+        "关东": ["Ibaraki", "Tochigi", "Gunma", "Saitama", "Chiba", "Tokyo", "Kanagawa"],
+        "中部": ["Niigata", "Toyama", "Ishikawa", "Fukui", "Yamanashi", "Nagano", "Gifu", "Shizuoka", "Aichi"],
+        "近畿": ["Mie", "Shiga", "Kyoto", "Osaka", "Hyogo", "Nara", "Wakayama"],
+        "中国": ["Tottori", "Shimane", "Okayama", "Hiroshima", "Yamaguchi"],
+        "四国": ["Tokushima", "Kagawa", "Ehime", "Kochi"],
+        "九州": ["Fukuoka", "Saga", "Nagasaki", "Kumamoto", "Oita", "Miyazaki", "Kagoshima", "Okinawa"]
+    };
+
+    try {
+        const svg = d3.select("#japan-map");
+        const allFeatures = topojson.feature(globalJapanData, globalJapanData.objects.jp).features;
+        
+        let displayFeatures = [];
+        let highlightFeatures = [];
+
+        // --- 三种模式逻辑 ---
+
+        if (type === "Region") {
+            // 模式 1：大区高亮 (全国视角)
+            statusEl.innerText = "National - Region Mode";
+            displayFeatures = allFeatures; 
+            const prefList = regions[target] || [];
+            const normPrefList = prefList.map(p => normalize(p));
+            highlightFeatures = allFeatures.filter(f => 
+                normPrefList.some(p => normalize(f.properties.name).includes(p))
+            );
+
+        } else if (type === "PrefectureNational") {
+            // 模式 3：单个县高亮 (全国视角) - 新增
+            statusEl.innerText = "National - Prefecture Mode";
+            displayFeatures = allFeatures; // 显示全国
+            highlightFeatures = allFeatures.filter(f => {
+                const name = normalize(f.properties.name);
+                return name.includes(normTarget) || normTarget.includes(name);
+            });
+
+        } else if (type === "Prefecture") {
+            // 模式 2：单个县高亮 (区域聚焦视角)
+            statusEl.innerText = "Regional - Prefecture Mode";
+            let currentRegionName = "";
+            for (const [reg, prefs] of Object.entries(regions)) {
+                if (prefs.some(p => normTarget.includes(normalize(p)) || normalize(p).includes(normTarget))) {
+                    currentRegionName = reg;
+                    break;
+                }
+            }
+            const prefList = regions[currentRegionName] || [target];
+            const normPrefList = prefList.map(p => normalize(p));
+            displayFeatures = allFeatures.filter(f => 
+                normPrefList.some(p => normalize(f.properties.name).includes(p))
+            );
+            highlightFeatures = allFeatures.filter(f => {
+                const name = normalize(f.properties.name);
+                return name.includes(normTarget) || normTarget.includes(name);
+            });
+        }
+
+        if (displayFeatures.length === 0) {
+            statusEl.innerText = "⚠️ Match Failed: " + target;
+            return;
+        }
+
+        const projection = d3.geoMercator().fitSize([800, 600], {type: "FeatureCollection", features: displayFeatures});
+        const path = d3.geoPath().projection(projection);
+
+        svg.selectAll("path")
+            .data(displayFeatures)
+            .enter()
+            .append("path")
+            .attr("d", path)
+            .attr("class", "area")
+            .attr("fill", d => {
+                const isHighlighted = highlightFeatures.some(h => h.properties.id === d.properties.id);
+                return isHighlighted ? "#ff7e5f" : "#ffffff";
+            })
+            .attr("stroke", "#444")
+            .attr("stroke-width", d => (displayFeatures.length > 15 ? 0.5 : 1.2)); // 全国视野线细，局部视角线粗
+
+    } catch (err) {
+        statusEl.innerText = "❌ Error";
+    }
+})();
+</script>

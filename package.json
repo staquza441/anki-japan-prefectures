@@ -1,0 +1,20 @@
+{
+  "name": "anki-japan-prefectures",
+  "version": "1.0.0",
+  "description": "",
+  "main": "geo2topo.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:staquza441/anki-japan-prefectures.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "mapshaper": "^0.6.113"
+  }
+}

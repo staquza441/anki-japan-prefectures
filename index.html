@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>D3.js 日本都道府县地图</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body { margin: 0; background: #f4f7f6; font-family: sans-serif; }
+        #map-container { display: flex; justify-content: center; align-items: center; height: 100vh; }
+        
+        /* 地图样式 */
+        .prefecture {
+            fill: #adbdff;
+            stroke: #fff;
+            stroke-width: 0.5px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        /* 高亮样式 */
+        .prefecture:hover {
+            fill: #ff7e5f;
+            stroke-width: 1.5px;
+        }
+
+        /* 提示框样式 */
+        #tooltip {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            pointer-events: none; /* 确保鼠标不会被提示框阻挡 */
+            opacity: 0;
+            font-size: 14px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            transition: opacity 0.2s;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="tooltip"></div>
+    <div id="map-container">
+        <svg id="japan-map"></svg>
+    </div>
+
+    <script>
+        // 1. 配置基础参数
+        const width = 800;
+        const height = 800;
+        const svg = d3.select("#japan-map")
+                      .attr("width", width)
+                      .attr("height", height);
+        
+        const tooltip = d3.select("#tooltip");
+
+        // 2. 定义地图投影 (针对日本)
+        // 这里的 center 坐标和 scale 决定了地图在屏幕上的位置
+        const projection = d3.geoMercator()
+            .center([137.5, 38.5]) 
+            .scale(2200)           
+            .translate([width / 2, height / 2]);
+
+        const pathGenerator = d3.geoPath().projection(projection);
+
+        // 3. 加载 GeoJSON 数据
+        // 使用 GitHub 上的日本都道府县轻量级 GeoJSON
+        const geoJsonUrl = "jp.geojson";
+
+        
+
+        d3.json("jp.json").then(data => {
+            
+            // 4. 绘制路径
+            svg.selectAll(".prefecture")
+                .data(data.features)
+                .enter()
+                .append("path")
+                .attr("class", "prefecture")
+                .attr("d", pathGenerator)
+                
+                // 5. 绑定交互事件
+                .on("mouseover", function(event, d) {
+                    // 显示提示框并更新内容 (属性名根据具体 GeoJSON 可能不同，通常是 name 或 nam_ja)
+                    const prefName = d.properties.name || d.properties.nam_ja || "未知";
+                    
+                    tooltip.style("opacity", 1)
+                           .html(`<strong>${prefName}</strong>`);
+                })
+                .on("mousemove", function(event) {
+                    // 提示框随鼠标移动
+                    tooltip.style("left", (event.pageX + 15) + "px")
+                           .style("top", (event.pageY - 20) + "px");
+                })
+                .on("mouseleave", function() {
+                    // 隐藏提示框
+                    tooltip.style("opacity", 0);
+                });
+
+        }).catch(error => {
+            console.error("加载地图数据失败:", error);
+        });
+    </script>
+</body>
+</html>
